@@ -22,6 +22,7 @@ import {
   Menu,
   MessageSquare,
   MoreHorizontal,
+  Plus,
   Save,
   Settings,
   ShieldCheck,
@@ -101,6 +102,10 @@ export default function SettingsPage() {
   const [notice, setNotice] = useState("");
   const [hydrated, setHydrated] = useState(false);
 
+  // Quick-create project via /api/projects
+  const [projectName, setProjectName] = useState("");
+  const [creatingProject, setCreatingProject] = useState(false);
+
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
@@ -139,6 +144,34 @@ export default function SettingsPage() {
       // Ignore storage errors
     }
     showToast("Settings restored to defaults");
+  }
+
+  async function handleCreateProject(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const cleanName = projectName.trim();
+    if (!cleanName) return;
+
+    setCreatingProject(true);
+    try {
+      const res = await fetch("/api/projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: cleanName }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        showToast(data.error ?? "Failed to create project");
+        return;
+      }
+
+      setProjectName("");
+      showToast(`Project "${data.project?.name ?? cleanName}" created`);
+    } catch {
+      showToast("Network error while creating project");
+    } finally {
+      setCreatingProject(false);
+    }
   }
 
   const tabs: { id: SettingsTab; label: string; icon: typeof Building2 }[] = [
@@ -274,7 +307,10 @@ export default function SettingsPage() {
 
           <button
             type="button"
-            onClick={() => showToast("Help center ready.")}
+            onClick={() => {
+              setMobileOpen(false);
+              router.push("/help-and-support");
+            }}
             className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-xs font-medium text-[#68647a] hover:bg-[#f8f7fc] hover:text-[#181526]"
           >
             <CircleHelp size={16} />
@@ -677,6 +713,38 @@ export default function SettingsPage() {
               >
                 <Save size={15} />
                 Save changes
+              </button>
+            </div>
+          </form>
+
+          {/* QUICK CREATE PROJECT VIA /api/projects */}
+          <form
+            onSubmit={handleCreateProject}
+            className="bg-white rounded-2xl border border-[#ece9f5] p-5 sm:p-6 max-w-3xl space-y-4"
+          >
+            <div>
+              <h2 className="text-base font-semibold">Quick Create Project</h2>
+              <p className="text-xs text-[#9693a3]">
+                Creates a project via <code className="text-[#7c5dfa]">POST /api/projects</code>.
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-3">
+              <input
+                type="text"
+                required
+                value={projectName}
+                onChange={(e) => setProjectName(e.target.value)}
+                placeholder="e.g. Mobile App V2"
+                className="flex-1 px-3.5 py-2.5 rounded-xl border border-[#e3dff0] text-sm focus:outline-none focus:border-[#7c5dfa]"
+              />
+              <button
+                type="submit"
+                disabled={creatingProject}
+                className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#7c5dfa] hover:bg-[#6b4ce6] disabled:opacity-60 text-white text-xs sm:text-sm font-semibold transition-colors shrink-0"
+              >
+                <Plus size={16} />
+                {creatingProject ? "Creating..." : "Create project"}
               </button>
             </div>
           </form>
